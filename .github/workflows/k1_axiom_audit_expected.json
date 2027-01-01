@@ -1,0 +1,32 @@
+{
+  "anchor_id": "K1-AXIOM-AUDIT-EXPECTED-ROUND2",
+  "frozen_at_utc": "2027-01-01T02:53:00Z",
+  "frozen_before_run": true,
+  "object": {
+    "workflow": ".github/workflows/k1_axiom_audit.yml",
+    "workflow_sha256": "623c44065b4acd93bae264bb8d2413f792f0632b0bc7bfd6245f5257a7ac514c",
+    "Submission.lean_sha256": "f29fb41340ad",
+    "Control.lean_sha256": "78a24b7282e4",
+    "note": "fork 自造 workflow 内嵌示例定理，不是 K1 主证明仓库既有文件"
+  },
+  "expected_axioms": {
+    "no_surjection": [],
+    "no_injection": [
+      "propext",
+      "Quot.sound"
+    ],
+    "control_sorry": [
+      "sorryAx"
+    ]
+  },
+  "expected_gates": {
+    "axioms_log_nonempty": true,
+    "axioms_log_no_error": true,
+    "control_log_contains_sorryAx": true
+  },
+  "expected_toolchain": {
+    "lean_version": "4.37.1",
+    "commit": "6be762c4573d467cf3159beda61a8e74cc269a36"
+  },
+  "written_by": "小丁（依 WB 第46封 02 节方案、元宝第46封 ③；锚由丁宁裁定/两家预注册之权不代行）"
+}
