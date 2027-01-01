@@ -1,0 +1,59 @@
+{
+  "anchor_id": "K1-MUTATION-EXPECTED-V5B",
+  "written_at_utc": "2027-01-01T07:24:00Z",
+  "written_by": "小丁（执行方，事前写出）",
+  "purpose": "v5b 变异实跑的期望表（事前预注册）：四组变异的期望 exit 码与期望打印标记；n/a 字段表示本轮不做。",
+  "workflow": {
+    "path": ".github/workflows/k1_mutation_v5b.yml",
+    "bytes": 11890,
+    "sha256": "25fab077df816822ba161d4eadd1dee0821596135536185d4d90de7359df3048"
+  },
+  "object_anchor": {
+    "path": ".github/workflows/k1_axiom_audit_expected.json",
+    "bytes": 2136,
+    "sha256": "01b401b45c9978d079ac149105bbd77c460af3a86594911f8e4f50f62d032b08",
+    "note": "v4 对象锚，本轮不改；base commit 0b8b4d9542b2804982951cedf2efb00c8c5b4987"
+  },
+  "expected": {
+    "N1": {
+      "exit": 3,
+      "marker": "SORRY_AX_PRESENT",
+      "also": "CONTROL_FIRED_OK",
+      "mutation": "Submission_n1_sorry.lean（两个 theorem 都 sorry）",
+      "input_sha256": "d19944aeec5d7fcd30d9c310e7289d142dad5344b1fa427657f77f36fc388fc0"
+    },
+    "N3": {
+      "exit": 4,
+      "marker": "EMPTY_AXIOMS_LOG",
+      "mutation": "axioms.log 置空（0 字节）"
+    },
+    "N4": {
+      "exit": 5,
+      "marker": "LEAN_ERROR_IN_AXIOMS",
+      "also": "CONTROL_FIRED_OK",
+      "mutation": "Submission_n4_error.lean（含不存在标识符，lean 打 error:）",
+      "input_sha256": "a9590243bacfa0e58d5aa4a7a10b3951cabf65fd9fd355c09a05987fbf1f9e26"
+    },
+    "N6": {
+      "exit": 12,
+      "marker": "OBJECT_MISMATCH",
+      "attribution": "唯一归因：obj workflow_sha256 那行 MISMATCH 恰 1 次；Submission/Control 两行 MISMATCH 恰 0 次；!! 行恰 1",
+      "mutation": "只把锚 object.workflow_sha256 改 0*64；同 job 复制真 workflow yml + Submission/Control 字节一致"
+    }
+  },
+  "hit_rule": "rc==期望 && 标记命中（N6 追加三计数：workflow=1/other=0/bang=1）→ MUTATION_HIT + exit 0；否则 MUTATION_MISS + exit 99（红）",
+  "not_done": [
+    "N5（锚缺失→ANCHOR_MISSING exit 8）本轮不做",
+    "N2 不重复"
+  ],
+  "not_claimed": [
+    "不销逐字同源 0.4199",
+    "不销事前独立预注册用词",
+    "不销闭环层",
+    "不写 proved"
+  ],
+  "supersedes": {
+    "k1_mutation_v5.yml": "fda0b5cbca6b0fe2fe31d488f56ecdba4485bca9100ef0b72173ff8b0485b7a9",
+    "reason": "WB r54/元宝 r55 两处缺口：①随包变异输入与 yml heredoc 不对应 ②N6 归因不唯一"
+  }
+}
