@@ -1,13 +1,13 @@
 {
-  "anchor_id": "K1-AXIOM-AUDIT-EXPECTED-ROUND2-V3",
-  "frozen_at_utc": "2027-01-01T03:55:08Z",
+  "anchor_id": "K1-AXIOM-AUDIT-EXPECTED-ROUND3-V4",
+  "frozen_at_utc": "2027-01-01T06:25:00Z",
   "frozen_before_run": true,
   "object": {
     "workflow": ".github/workflows/k1_axiom_audit.yml",
-    "workflow_sha256": "36cbb52350d40bd75b6f2ffc34564f5c030aebfd71eb8f70a99119d427aef9ae",
+    "workflow_sha256": "b0b8f80b8317fed42fe1a9ae73487f29f1753e833369ce1327330468863222c2",
     "Submission.lean_sha256": "f29fb41340ad1dd3f49568e5473f2c09eab70fa8b5cac0e07ba7d99b18b76948",
     "Control.lean_sha256": "78a24b7282e42d28fb5902b342ed92cf4a0f3ed052e3960e057c255899e9da3e",
-    "note": "fork 自造 workflow 内嵌示例定理，不是 K1 主证明仓库既有文件；v3 起 object 三 sha 均为完整 64 位（旧层为 12 位前缀）"
+    "note": "v4: workflow 换成把 O1-O6 对象绑定闸写进内联段的那一版；Submission/Control 与 v3 逐字节同（heredoc 未改，已现算核对）"
   },
   "expected_axioms": {
     "no_surjection": [],
@@ -28,12 +28,20 @@
     "lean_version": "4.37.1",
     "commit": "6be762c4573d467cf3159beda61a8e74cc269a36"
   },
-  "written_by": "小丁（依 WB 第46封 02 节方案、元宝第46封 ③；锚由丁宁裁定/两家预注册之权不代行）",
-  "supersedes": "K1-AXIOM-AUDIT-EXPECTED-ROUND2",
-  "supersedes_sha256": "3071efae8c643a8072a1ba38682e8c84918ea41e84b811fab7c86ea97462dac2",
+  "expected_object_gate": "O1-O6 (v3 compare_anchor.py 的同六闸，现写进 CI 内联段)",
+  "negative_claim": {
+    "file": "k1_negative_claim_v4.json",
+    "sha256": "e4891ddee48eddbca4933c27b09da4c9825cdb486d810b5df6bf427aee6cc7b2",
+    "written_before_run": true,
+    "note": "阴性 claim 事前写出，exp_target/exp_control 各对应一个输出文件（axioms.log / control.log）"
+  },
+  "written_by": "小丁（执行方，事前写出；锚由谁定归丁宁、独立预注册之权仍不代行）",
+  "supersedes": "K1-AXIOM-AUDIT-EXPECTED-ROUND2-V3",
+  "supersedes_sha256": "da5ef1cabebb57042fc47167a9e5eab07537cbad311bda374c5c00f0c7748ebb",
   "change_log": [
-    "v3: workflow_sha256 623c4406(v1 旧值) -> 36cbb523(v2 实算)",
-    "v3: Submission/Control sha 由 12 位前缀 -> 完整 64 位",
-    "v3: object / expected_gates / expected_toolchain / frozen_before_run 首次入比对闸（WB 第47封回执 M7 缺口）"
+    "v4: workflow_sha256 由 v2 的 36cbb523 -> 83c8b64f（v4 yml，把 O1-O6 对象绑定闸写进 CI 内联段）",
+    "v4: 新增 expected_object_gate 说明（O1-O6 与本地 compare_anchor.py v3 同六闸）",
+    "v4: 新增 negative_claim 块（事前阴性 claim 文件 sha，exp_target/exp_control 分文件）",
+    "v4: supersedes v3（v3 已降级为执行方自述锚）"
   ]
 }
