@@ -105,7 +105,7 @@ jobs:
           cd k1_axiom_audit
           python3 - <<'PYEOF' 2>&1 | tee anchor_compare.log
           import json, re, sys
-          anchor = json.load(open('../../.github/workflows/k1_axiom_audit_expected.json', encoding='utf-8'))
+          anchor = json.load(open('../.github/workflows/k1_axiom_audit_expected.json', encoding='utf-8'))
           exp = anchor['expected_axioms']
           out = open('axioms.log', encoding='utf-8-sig', errors='replace').read()
           got = {}
