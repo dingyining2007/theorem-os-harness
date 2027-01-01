@@ -115,8 +115,22 @@ jobs:
                   got[m.group(1)] = [] if m.group(2).startswith('does not') else [x.strip() for x in m.group(3).split(',')]
           print('expected:', exp)
           print('got     :', got)
-          if got != exp:
+          # 对照在这里：control_sorry 不在 axioms.log（那是 Target 的输出），
+          # 它必须从 control.log 单独读——锚 JSON 把两个文件的对象混在一张表里，
+          # 所以比对要分文件，不能拿一张表去比一个文件。
+          ctl = open('control.log', encoding='utf-8-sig', errors='replace').read()
+          ctl_got = {}
+          for line in ctl.splitlines():
+              m = re.search(r"'([A-Za-z0-9_]+)' (does not depend on any axioms|depends on axioms: \[(.*)\])", line)
+              if m:
+                  ctl_got[m.group(1)] = [] if m.group(2).startswith('does not') else [x.strip() for x in m.group(3).split(',')]
+          print('control got:', ctl_got)
+          exp_target = {k: v for k, v in exp.items() if k != 'control_sorry'}
+          exp_control = {'control_sorry': exp['control_sorry']}
+          if got != exp_target:
               print('AXIOM_MISMATCH'); sys.exit(7)
+          if ctl_got != exp_control:
+              print('CONTROL_MISMATCH'); sys.exit(9)
           print('ANCHOR_MATCH_OK')
           PYEOF
           test -s anchor_compare.log || { echo ANCHOR_COMPARE_FAILED; exit 8; }
