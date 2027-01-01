@@ -1,0 +1,72 @@
+name: K1 Axiom Audit (Cantor replay, no Mathlib)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  axiom-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Free disk
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android || true
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install elan (pinned toolchain 4.37.1)
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          elan toolchain install leanprover/lean4:v4.37.1
+          lean --version
+
+      - name: Write proof + audit file
+        run: |
+          mkdir -p k1_axiom_audit
+          cat > k1_axiom_audit/Submission.lean <<'LEAN'
+          theorem no_surjection (α : Type) (f : α → α → Prop) :
+              ¬ (∀ p : α → Prop, ∃ x, f x = p) := by
+            intro surj
+            obtain ⟨x, hx⟩ := surj (fun a => ¬ f a a)
+            have diag : f x x ↔ ¬ f x x := Iff.of_eq (congrFun hx x)
+            have missing : ¬ f x x := fun h => diag.mp h h
+            exact missing (diag.mpr missing)
+
+          theorem no_injection (α : Type) (g : (α → Prop) → α) :
+              ¬ (∀ p q, g p = g q → p = q) := by
+            intro inj
+            let f := fun x a => ∃ p, g p = x ∧ p a
+            apply no_surjection α f
+            intro p
+            refine ⟨g p, ?_⟩
+            funext a
+            apply propext
+            constructor
+            · rintro ⟨q, hq, ha⟩
+              exact (inj q p hq) ▸ ha
+            · intro ha
+              exact ⟨p, rfl, ha⟩
+          LEAN
+          cat > k1_axiom_audit/AxiomAudit.lean <<'LEAN'
+          import Submission
+          #print axioms no_surjection
+          #print axioms no_injection
+          LEAN
+          ls -l k1_axiom_audit
+
+      - name: Type-check and print axioms
+        run: |
+          cd k1_axiom_audit
+          echo "=== lean Submission.lean ==="
+          lean Submission.lean 2>&1 | tee build.log
+          echo "=== lean AxiomAudit.lean ==="
+          lean AxiomAudit.lean 2>&1 | tee axioms.log
+          echo "=== axioms.log ==="
+          cat axioms.log
+          if grep -q "sorryAx" axioms.log; then echo "SORRY_AX_PRESENT"; exit 3; fi
+          echo "NO_SORRY_AX"
