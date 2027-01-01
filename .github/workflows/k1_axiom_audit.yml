@@ -100,15 +100,11 @@ jobs:
           if grep -q "sorryAx" axioms.log; then echo "SORRY_AX_PRESENT"; exit 3; fi
           echo "NO_SORRY_AX"
 
-      - name: Checkpoint axioms vs frozen expected anchor (diagnostic only; deep gate next round)
+      - name: Compare printed axioms against frozen expected anchor (gate)
         run: |
-          ls -lR k1_axiom_audit | tee checkpoint_listing.txt
           cd k1_axiom_audit
-          python3 -c "import json;d=json.load(open('/proc/self/cwd/../../.github/workflows/k1_axiom_audit_expected.json'));print(d['expected_axioms'])" \
-            || python3 -c "import json,os;print(os.listdir('..'));print(open('../../.github/workflows/k1_axiom_audit_expected.json').read()[:80])"
-          echo '--- compare v2: compare ANCHOR_MATCH against axioms.log with anchored parser ---'
-          python3 - <<'PYEOF' 2>&1 | tee /tmp/cmp.log
-          import json, re
+          python3 - <<'PYEOF' 2>&1 | tee anchor_compare.log
+          import json, re, sys
           anchor = json.load(open('../../.github/workflows/k1_axiom_audit_expected.json', encoding='utf-8'))
           exp = anchor['expected_axioms']
           out = open('axioms.log', encoding='utf-8-sig', errors='replace').read()
@@ -119,5 +115,9 @@ jobs:
                   got[m.group(1)] = [] if m.group(2).startswith('does not') else [x.strip() for x in m.group(3).split(',')]
           print('expected:', exp)
           print('got     :', got)
-          print('MATCH' if got == exp else 'MISMATCH')
+          if got != exp:
+              print('AXIOM_MISMATCH'); sys.exit(7)
+          print('ANCHOR_MATCH_OK')
           PYEOF
+          test -s anchor_compare.log || { echo ANCHOR_COMPARE_FAILED; exit 8; }
+          grep -q "ANCHOR_MATCH_OK" anchor_compare.log || { echo ANCHOR_COMPARE_FAILED; exit 8; }
