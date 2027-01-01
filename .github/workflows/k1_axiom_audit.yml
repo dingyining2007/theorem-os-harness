@@ -25,6 +25,12 @@ jobs:
           "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.37.1
           "$HOME/.elan/bin/elan" run leanprover/lean4:v4.37.1 lean --version
 
+      - name: Verify pre-registered expected anchor (must exist BEFORE run)
+        run: |
+          sha256sum .github/workflows/k1_axiom_audit_expected.json | tee anchor_sha256.txt
+          echo "--- anchor content ---"
+          cat .github/workflows/k1_axiom_audit_expected.json
+
       - name: Write proof + audit file
         run: |
           mkdir -p k1_axiom_audit
@@ -92,3 +98,26 @@ jobs:
           echo "CONTROL_FIRED_OK"
           if grep -q "sorryAx" axioms.log; then echo "SORRY_AX_PRESENT"; exit 3; fi
           echo "NO_SORRY_AX"
+
+      - name: Compare printed axioms against frozen expected anchor
+        run: |
+          cd k1_axiom_audit
+          python3 - <<'PY' 2>&1 | tee anchor_compare.log
+          import json, re, sys, subprocess
+          anchor = json.load(open('../k1_expected_anchor.json', encoding='utf-8'))
+          exp = anchor['expected_axioms']
+          out = open('axioms.log', encoding='utf-8-sig', errors='replace').read()
+          got = {}
+          for line in out.splitlines():
+              m = re.search(r"'([A-Za-z0-9_]+)' (does not depend on any axioms|depends on axioms: \[(.*)\])", line)
+              if m:
+                  got[m.group(1)] = [] if m.group(2).startswith('does not') else [x.strip() for x in m.group(3).split(',')]
+          print('expected:', exp)
+          print('got     :', got)
+          if got != exp:
+              print('AXIOM_MISMATCH'); sys.exit(7)
+          print('ANCHOR_MATCH_OK')
+          PY
+          test -s anchor_compare.log
+          grep -q "ANCHOR_MATCH_OK" anchor_compare.log || { echo ANCHOR_COMPARE_FAILED; exit 8; }
+
