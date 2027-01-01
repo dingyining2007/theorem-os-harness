@@ -1,0 +1,226 @@
+name: K1 v5c Mutation Real-Run (N1/N3/N4/N6; lean -o + LEAN_PATH + v4 Control bytes)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mutate-N6:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+    - name: Free disk
+      run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android || true
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - name: Install elan (pinned toolchain 4.37.1)
+      run: 'sh scripts/install-elan.sh
+
+        echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+        "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.37.1
+
+        "$HOME/.elan/bin/elan" run leanprover/lean4:v4.37.1 lean --version'
+    - name: Prepare dir + copy anchor & workflow + mutate object.workflow_sha256 (N6)
+      run: 'mkdir -p k1_mut/.github/workflows
+
+        cp .github/workflows/k1_axiom_audit_expected.json k1_mut/.github/workflows/k1_axiom_audit_expected.json
+
+        cp .github/workflows/k1_axiom_audit.yml k1_mut/.github/workflows/k1_axiom_audit.yml
+
+        printf ''%s'' ''dGhlb3JlbSBub19zdXJqZWN0aW9uICjOsSA6IFR5cGUpIChmIDogzrEg4oaSIM6xIOKGkiBQcm9wKSA6CiAgICDCrCAo4oiAIHAgOiDOsSDihpIgUHJvcCwg4oiDIHgsIGYgeCA9IHApIDo9IGJ5CiAgaW50cm8gc3VyagogIG9idGFpbiDin6h4LCBoeOKfqSA6PSBzdXJqIChmdW4gYSA9PiDCrCBmIGEgYSkKICBoYXZlIGRpYWcgOiBmIHggeCDihpQgwqwgZiB4IHggOj0gSWZmLm9mX2VxIChjb25nckZ1biBoeCB4KQogIGhhdmUgbWlzc2luZyA6IMKsIGYgeCB4IDo9IGZ1biBoID0+IGRpYWcubXAgaCBoCiAgZXhhY3QgbWlzc2luZyAoZGlhZy5tcHIgbWlzc2luZykKCnRoZW9yZW0gbm9faW5qZWN0aW9uICjOsSA6IFR5cGUpIChnIDogKM6xIOKGkiBQcm9wKSDihpIgzrEpIDoKICAgIMKsICjiiIAgcCBxLCBnIHAgPSBnIHEg4oaSIHAgPSBxKSA6PSBieQogIGludHJvIGluagogIGxldCBmIDo9IGZ1biB4IGEgPT4g4oiDIHAsIGcgcCA9IHgg4oinIHAgYQogIGFwcGx5IG5vX3N1cmplY3Rpb24gzrEgZgogIGludHJvIHAKICByZWZpbmUg4p+oZyBwLCA/X+KfqQogIGZ1bmV4dCBhCiAgYXBwbHkgcHJvcGV4dAogIGNvbnN0cnVjdG9yCiAgwrcgcmludHJvIOKfqHEsIGhxLCBoYeKfqQogICAgZXhhY3QgKGluaiBxIHAgaHEpIOKWuCBoYQogIMK3IGludHJvIGhhCiAgICBleGFjdCDin6hwLCByZmwsIGhh4p+pCg=='' | base64 -d > k1_mut/Submission.lean
+
+        printf ''%s'' ''LS0g6LSf5a+554Wn77ya5pWF5oSPIHNvcnJ577yM55So5p2l6K+B5piO5pysIHdvcmtmbG93IOeahCBzb3JyeUF4IOmXuOecn+eahOS8muWTjQpkZWYgY29udHJvbF9zb3JyeSAozrEgOiBUeXBlKSA6IM6xIOKGkiDOsSA6PSBzb3JyeQo='' | base64 -d > k1_mut/Control.lean
+
+        echo "Lean (version 4.37.1, x86_64-unknown-linux-gnu, commit 6be762c4573d467cf3159beda61a8e74cc269a36, Release)" > k1_mut/lean_version.txt
+
+        python3 - <<''PY''
+
+        import json
+
+        p = ''k1_mut/.github/workflows/k1_axiom_audit_expected.json''
+
+        a = json.load(open(p, encoding=''utf-8''))
+
+        a[''object''][''workflow_sha256''] = ''0'' * 64
+
+        json.dump(a, open(p, ''w'', encoding=''utf-8''), ensure_ascii=False, indent=2)
+
+        print(''MUTATED object.workflow_sha256 -> 0*64'')
+
+        PY
+
+        '
+    - name: Object gate + assert（N6：唯一归因 workflow_sha256 MISMATCH，exit 12）
+      run: "cd k1_mut\nset +e\ncat > gate.py <<'PY'\nimport json, hashlib, sys\n\ndef sha256(p):\n    h = hashlib.sha256()\n    with open(p, 'rb') as f:\n        for c in iter(lambda: f.read(1 << 20), b''):\n            h.update(c)\n    return h.hexdigest()\n\nanchor = json.load(open('.github/workflows/k1_axiom_audit_expected.json', encoding='utf-8'))\nobj = anchor['object']; tc = anchor['expected_toolchain']; gates = anchor['expected_gates']\nerrs = []\n\ndef chk(label, want, path):\n    real = sha256(path)\n    ok = real == want\n    print('obj ' + label + ': anchor=' + str(want) + ' real=' + real + ' ' + ('OK' if ok else 'MISMATCH'))\n    if not ok:\n        errs.append(label + ' mismatch')\n\nchk('workflow_sha256', obj['workflow_sha256'], '.github/workflows/k1_axiom_audit.yml')\nchk('Submission.lean_sha256', obj['Submission.lean_sha256'], 'Submission.lean')\nchk('Control.lean_sha256', obj['Control.lean_sha256'], 'Control.lean')\ntxt = open('lean_version.txt', encoding='utf-8').read()\nif not (tc['lean_version'] in txt and tc['commit'] in txt):\n    errs.append('toolchain miss')\nif anchor.get('frozen_before_run') is not True:\n    errs.append('frozen_before_run')\nfor k, v in gates.items():\n    if v is not True:\n        errs.append('gate ' + k)\nif errs:\n    for e in errs:\n        print('!! ' + e)\n    print('OBJECT_MISMATCH')\n    sys.exit(12)\nprint('OBJECT_MATCH_OK')\nPY\nout=$(python3 gate.py)\nrc=$?\necho \"$out\"\necho \"N6_EXIT=$rc\"\nn_other=$(printf '%s\\n' \"$out\" | grep -c 'obj \\(Submission.lean_sha256\\|Control.lean_sha256\\).*MISMATCH')\nn_wf=$(printf '%s\\n' \"$out\" | grep -c 'obj workflow_sha256: .*MISMATCH')\nn_bang=$(printf '%s\\n' \"$out\" | grep -c '^!! ')\necho \"N6_ATTR workflow=$n_wf other=$n_other bang=$n_bang\"\nif [ \"$rc\" = \"12\" ] && printf '%s\\n' \"$out\" | grep -q \"OBJECT_MISMATCH\" && [ \"$n_wf\" = \"1\" ] && [ \"$n_other\" = \"0\" ] && [ \"$n_bang\" = \"1\" ]; then\n  echo \"MUTATION_HIT N6 OBJECT_MISMATCH exit=$rc\"\n  exit 0\nfi\necho \"MUTATION_MISS N6 exit=$rc\"\nexit 99\n"
+  mutate-N1:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+    - name: Free disk
+      run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android || true
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - name: Install elan (pinned toolchain 4.37.1)
+      run: 'sh scripts/install-elan.sh
+
+        echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+        "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.37.1
+
+        "$HOME/.elan/bin/elan" run leanprover/lean4:v4.37.1 lean --version'
+    - name: Prepare + lean（N1）
+      run: 'mkdir -p k1_mut
+
+        printf ''%s'' ''dGhlb3JlbSBub19zdXJqZWN0aW9uICjOsSA6IFR5cGUpIChmIDogzrEg4oaSIM6xIOKGkiBQcm9wKSA6CiAgICDCrCAo4oiAIHAgOiDOsSDihpIgUHJvcCwg4oiDIHgsIGYgeCA9IHApIDo9IGJ5CiAgc29ycnkKCnRoZW9yZW0gbm9faW5qZWN0aW9uICjOsSA6IFR5cGUpIChnIDogKM6xIOKGkiBQcm9wKSDihpIgzrEpIDoKICAgIMKsICjiiIAgcCBxLCBnIHAgPSBnIHEg4oaSIHAgPSBxKSA6PSBieQogIHNvcnJ5Cg=='' | base64 -d > k1_mut/Submission_n1_sorry.lean
+
+        cp k1_mut/Submission_n1_sorry.lean k1_mut/Submission.lean
+
+        printf ''%s'' ''LS0g6LSf5a+554Wn77ya5pWF5oSPIHNvcnJ577yM55So5p2l6K+B5piO5pysIHdvcmtmbG93IOeahCBzb3JyeUF4IOmXuOecn+eahOS8muWTjQpkZWYgY29udHJvbF9zb3JyeSAozrEgOiBUeXBlKSA6IM6xIOKGkiDOsSA6PSBzb3JyeQo='' | base64 -d > k1_mut/Control.lean
+
+        cat > k1_mut/Target.lean <<''LEAN''
+
+        import Submission
+
+        #print axioms no_surjection
+
+        #print axioms no_injection
+
+        LEAN
+
+        cat > k1_mut/ControlPrint.lean <<''LEAN''
+
+        import Control
+
+        #print axioms control_sorry
+
+        LEAN
+
+        cd k1_mut
+
+        export ELAN_HOME="$HOME/.elan"
+
+        export PATH="$ELAN_HOME/bin:$PATH"
+
+        tc="leanprover/lean4:v4.37.1"
+
+        "$ELAN_HOME/bin/elan" run "$tc" lean --version | tee lean_version.txt
+
+        echo "=== lean -o Submission.olean Submission.lean ==="
+
+        "$ELAN_HOME/bin/elan" run "$tc" lean -o Submission.olean Submission.lean 2>&1 | tee build.log
+
+        echo "=== lean -o Control.olean Control.lean ==="
+
+        "$ELAN_HOME/bin/elan" run "$tc" lean -o Control.olean Control.lean 2>&1 | tee -a build.log
+
+        export LEAN_PATH="$PWD"
+
+        echo "=== lean Target.lean ==="
+
+        "$ELAN_HOME/bin/elan" run "$tc" lean Target.lean 2>&1 | tee axioms.log
+
+        echo "=== lean ControlPrint.lean ==="
+
+        "$ELAN_HOME/bin/elan" run "$tc" lean ControlPrint.lean 2>&1 | tee control.log
+
+        echo "PREPED Submission=$(sha256sum Submission.lean | cut -c1-16) Control=$(sha256sum Control.lean | cut -c1-16)"
+
+        '
+    - name: Gates + assert (N1：期望 SORRY_AX_PRESENT exit 3)
+      run: "cd k1_mut\nset +e\ncat > gate.sh <<'SH'\nif [ ! -s axioms.log ]; then echo \"EMPTY_AXIOMS_LOG\"; exit 4; fi\nif grep -q \"error:\" axioms.log; then echo \"LEAN_ERROR_IN_AXIOMS\"; exit 5; fi\nif ! grep -q \"sorryAx\" control.log; then echo \"CONTROL_DID_NOT_FIRE\"; exit 6; fi\necho \"CONTROL_FIRED_OK\"\nif grep -q \"sorryAx\" axioms.log; then echo \"SORRY_AX_PRESENT\"; exit 3; fi\necho \"NO_SORRY_AX\"\nSH\nout=$(bash gate.sh)\nrc=$?\necho \"$out\"\necho \"N1_EXIT=$rc\"\nif [ \"$rc\" = \"3\" ] && printf '%s\\n' \"$out\" | grep -q \"SORRY_AX_PRESENT\" && printf '%s\\n' \"$out\" | grep -q \"CONTROL_FIRED_OK\"; then\n  echo \"MUTATION_HIT N1 SORRY_AX_PRESENT exit=$rc\"\n  exit 0\nfi\necho \"MUTATION_MISS N1 exit=$rc\"\nexit 99\n"
+  mutate-N4:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+    - name: Free disk
+      run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android || true
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - name: Install elan (pinned toolchain 4.37.1)
+      run: 'sh scripts/install-elan.sh
+
+        echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+        "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.37.1
+
+        "$HOME/.elan/bin/elan" run leanprover/lean4:v4.37.1 lean --version'
+    - name: Prepare + lean（N4）
+      run: 'mkdir -p k1_mut
+
+        printf ''%s'' ''dGhlb3JlbSBub19zdXJqZWN0aW9uICjOsSA6IFR5cGUpIChmIDogzrEg4oaSIM6xIOKGkiBQcm9wKSA6CiAgICDCrCAo4oiAIHAgOiDOsSDihpIgUHJvcCwg4oiDIHgsIGYgeCA9IHApIDo9IGJ5CiAgZXhhY3QgdGhpc19pZGVudGlmaWVyX2RvZXNfbm90X2V4aXN0Cg=='' | base64 -d > k1_mut/Submission_n4_error.lean
+
+        cp k1_mut/Submission_n4_error.lean k1_mut/Submission.lean
+
+        printf ''%s'' ''LS0g6LSf5a+554Wn77ya5pWF5oSPIHNvcnJ577yM55So5p2l6K+B5piO5pysIHdvcmtmbG93IOeahCBzb3JyeUF4IOmXuOecn+eahOS8muWTjQpkZWYgY29udHJvbF9zb3JyeSAozrEgOiBUeXBlKSA6IM6xIOKGkiDOsSA6PSBzb3JyeQo='' | base64 -d > k1_mut/Control.lean
+
+        cat > k1_mut/Target.lean <<''LEAN''
+
+        import Submission
+
+        #print axioms no_surjection
+
+        LEAN
+
+        cat > k1_mut/ControlPrint.lean <<''LEAN''
+
+        import Control
+
+        #print axioms control_sorry
+
+        LEAN
+
+        cd k1_mut
+
+        export ELAN_HOME="$HOME/.elan"
+
+        export PATH="$ELAN_HOME/bin:$PATH"
+
+        tc="leanprover/lean4:v4.37.1"
+
+        "$ELAN_HOME/bin/elan" run "$tc" lean --version | tee lean_version.txt
+
+        echo "=== lean -o Submission.olean Submission.lean ==="
+
+        "$ELAN_HOME/bin/elan" run "$tc" lean -o Submission.olean Submission.lean 2>&1 | tee build.log
+
+        echo "=== lean -o Control.olean Control.lean ==="
+
+        "$ELAN_HOME/bin/elan" run "$tc" lean -o Control.olean Control.lean 2>&1 | tee -a build.log
+
+        export LEAN_PATH="$PWD"
+
+        echo "=== lean Target.lean ==="
+
+        "$ELAN_HOME/bin/elan" run "$tc" lean Target.lean 2>&1 | tee axioms.log
+
+        echo "=== lean ControlPrint.lean ==="
+
+        "$ELAN_HOME/bin/elan" run "$tc" lean ControlPrint.lean 2>&1 | tee control.log
+
+        echo "PREPED Submission=$(sha256sum Submission.lean | cut -c1-16) Control=$(sha256sum Control.lean | cut -c1-16)"
+
+        '
+    - name: Gates + assert (N4：期望 LEAN_ERROR_IN_AXIOMS exit 5)
+      run: "cd k1_mut\nset +e\ncat > gate.sh <<'SH'\nif [ ! -s axioms.log ]; then echo \"EMPTY_AXIOMS_LOG\"; exit 4; fi\nif grep -q \"error:\" axioms.log; then echo \"LEAN_ERROR_IN_AXIOMS\"; exit 5; fi\nif ! grep -q \"sorryAx\" control.log; then echo \"CONTROL_DID_NOT_FIRE\"; exit 6; fi\necho \"CONTROL_FIRED_OK\"\nif grep -q \"sorryAx\" axioms.log; then echo \"SORRY_AX_PRESENT\"; exit 3; fi\necho \"NO_SORRY_AX\"\nSH\nout=$(bash gate.sh)\nrc=$?\necho \"$out\"\necho \"N4_EXIT=$rc\"\nif [ \"$rc\" = \"5\" ] && printf '%s\\n' \"$out\" | grep -q \"LEAN_ERROR_IN_AXIOMS\" && printf '%s\\n' \"$out\" | grep -q \"CONTROL_FIRED_OK\"; then\n  echo \"MUTATION_HIT N4 LEAN_ERROR_IN_AXIOMS exit=$rc\"\n  exit 0\nfi\necho \"MUTATION_MISS N4 exit=$rc\"\nexit 99\n"
+  mutate-N3:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+    - name: Free disk
+      run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android || true
+    - name: Prepare empty axioms.log (N3)
+      run: 'mkdir -p k1_mut
+
+        : > k1_mut/axioms.log
+
+        echo "''control_sorry'' depends on axioms: [sorryAx]" > k1_mut/control.log
+
+        '
+    - name: Gates + assert (N3：期望 EMPTY_AXIOMS_LOG exit 4)
+      run: "cd k1_mut\nset +e\ncat > gate.sh <<'SH'\nif [ ! -s axioms.log ]; then echo \"EMPTY_AXIOMS_LOG\"; exit 4; fi\nif grep -q \"error:\" axioms.log; then echo \"LEAN_ERROR_IN_AXIOMS\"; exit 5; fi\nif ! grep -q \"sorryAx\" control.log; then echo \"CONTROL_DID_NOT_FIRE\"; exit 6; fi\necho \"CONTROL_FIRED_OK\"\nif grep -q \"sorryAx\" axioms.log; then echo \"SORRY_AX_PRESENT\"; exit 3; fi\necho \"NO_SORRY_AX\"\nSH\nout=$(bash gate.sh)\nrc=$?\necho \"$out\"\necho \"N3_EXIT=$rc\"\nif [ \"$rc\" = \"4\" ] && printf '%s\\n' \"$out\" | grep -q \"EMPTY_AXIOMS_LOG\"; then\n  echo \"MUTATION_HIT N3 EMPTY_AXIOMS_LOG exit=$rc\"\n  exit 0\nfi\necho \"MUTATION_MISS N3 exit=$rc\"\nexit 99\n"

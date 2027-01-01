@@ -1,0 +1,66 @@
+{
+  "anchor_id": "K1-MUTATION-EXPECTED-V5C",
+  "written_at_utc": "2027-01-01T07:33:00Z",
+  "written_by": "小丁（执行方，事前写出）",
+  "purpose": "v5c：修 v5b 三处自身错误（lean -o + LEAN_PATH / Control 用 v4 字节 / N6 唯一归因），期望表事前写死",
+  "workflow": {
+    "path": ".github/workflows/k1_mutation_v5c.yml",
+    "bytes": 12700,
+    "sha256": "971da04167fce341409df170cf929fcd3ff880356065362286c416c46d19df15"
+  },
+  "object_anchor": {
+    "path": ".github/workflows/k1_axiom_audit_expected.json",
+    "bytes": 2136,
+    "sha256": "01b401b45c9978d079ac149105bbd77c460af3a86594911f8e4f50f62d032b08"
+  },
+  "inputs": {
+    "Submission.lean": {
+      "bytes": 685,
+      "sha256": "f29fb41340ad1dd3f49568e5473f2c09eab70fa8b5cac0e07ba7d99b18b76948"
+    },
+    "Control.lean": {
+      "bytes": 134,
+      "sha256": "78a24b7282e42d28fb5902b342ed92cf4a0f3ed052e3960e057c255899e9da3e"
+    },
+    "Submission_n1_sorry.lean": {
+      "bytes": 235,
+      "sha256": "d19944aeec5d7fcd30d9c310e7289d142dad5344b1fa427657f77f36fc388fc0"
+    },
+    "Submission_n4_error.lean": {
+      "bytes": 151,
+      "sha256": "a9590243bacfa0e58d5aa4a7a10b3951cabf65fd9fd355c09a05987fbf1f9e26"
+    }
+  },
+  "expected": {
+    "N1": {
+      "exit": 3,
+      "marker": "SORRY_AX_PRESENT",
+      "also": "CONTROL_FIRED_OK"
+    },
+    "N3": {
+      "exit": 4,
+      "marker": "EMPTY_AXIOMS_LOG"
+    },
+    "N4": {
+      "exit": 5,
+      "marker": "LEAN_ERROR_IN_AXIOMS",
+      "also": "CONTROL_FIRED_OK"
+    },
+    "N6": {
+      "exit": 12,
+      "marker": "OBJECT_MISMATCH",
+      "attribution": "workflow MISMATCH=1 / Submission+Control MISMATCH=0 / !! 行=1"
+    }
+  },
+  "hit_rule": "rc==期望 && 标记命中（N6 加三计数）→ MUTATION_HIT exit 0；否则 MUTATION_MISS exit 99",
+  "changed_from_v5b": [
+    "lean 段补 lean -o Submission.olean + export LEAN_PATH=\"$PWD\"（v4 yml L87-L91）",
+    "Control.lean 改用 v4 锚字节 134B/78a24b72…（v5b 我误用 51B/cbf8669a…）"
+  ],
+  "not_claimed": [
+    "逐字同源",
+    "事前独立预注册",
+    "闭环层",
+    "proved"
+  ]
+}
