@@ -1,0 +1,86 @@
+{
+  "anchor_id": "K1-MUTATION-EXPECTED-V7",
+  "written_at_utc": "2027-01-01T10:37:06Z",
+  "written_by": "小丁（执行方）",
+  "purpose": "v7：附录 run（新开一格，不改 v6c 主链）。v6c 之上两处增量 —— (1) 闸层最小增量：gate.sh 在首闸后加 1 行 `if grep -q sorryAx control.log; then echo CONTROL_FIRED_OK; fi`，**不动 rc 判定与串联顺序**；(2) 断言层双条件：N1/N4 的 HIT 断言要求 标记 与 CONTROL_FIRED_OK **并见**；另加 N7 阴性变异 job（control.log 无 sorryAx ⇒ 应 CONTROL_DID_NOT_FIRE/rc=6 且**无** CONTROL_FIRED_OK）。",
+  "workflow": {
+    "path": ".github/workflows/k1_mutation_v7.yml",
+    "bytes": 18459,
+    "sha256": "31e65115d952f0b3db0caedfee483d0d629a839ba024d3cc44f6aae390a66f21"
+  },
+  "object_anchor": {
+    "path": ".github/workflows/k1_axiom_audit_expected.json",
+    "bytes": 2136,
+    "sha256": "01b401b45c9978d079ac149105bbd77c460af3a86594911f8e4f50f62d032b08"
+  },
+  "gate_v7_note": "8 行 gate 之上加 1 行正向 echo = 9 行；与 v4 L97–L102 **不同**（v4 无 CONTROL_FIRED_OK，v7 有；且 v7 首闸 ANCHOR_MISSING 为 v4 所无）。**本轮不主张与 v4 逐字同源**（逐字同源 0.4199 维持）",
+  "expected": {
+    "N1": {
+      "exit": 3,
+      "markers": [
+        "SORRY_AX_PRESENT",
+        "CONTROL_FIRED_OK"
+      ],
+      "rule": "双条件并见"
+    },
+    "N3": {
+      "exit": 4,
+      "markers": [
+        "EMPTY_AXIOMS_LOG",
+        "CONTROL_FIRED_OK"
+      ],
+      "rule": "标记命中（CONTROL_FIRED_OK 亦在场，记账不判）"
+    },
+    "N4": {
+      "exit": 5,
+      "markers": [
+        "LEAN_ERROR_IN_AXIOMS",
+        "CONTROL_FIRED_OK"
+      ],
+      "rule": "双条件并见"
+    },
+    "N5": {
+      "exit": 8,
+      "markers": [
+        "ANCHOR_MISSING"
+      ],
+      "rule": "标记命中"
+    },
+    "N6": {
+      "exit": 12,
+      "markers": [
+        "OBJECT_MISMATCH"
+      ],
+      "attribution": "workflow MISMATCH=1 / other=0 / !! 行=1"
+    },
+    "N7": {
+      "exit": 6,
+      "markers": [
+        "CONTROL_DID_NOT_FIRE"
+      ],
+      "forbid_marker": "CONTROL_FIRED_OK",
+      "rule": "阴性对照：rc=6 且 无 CONTROL_FIRED_OK ⇒ NEGCONTROL_OK"
+    }
+  },
+  "hit_rule": "N1/N4：rc==期望 && 标记 && CONTROL_FIRED_OK 均命中 → MUTATION_HIT；N3/N5/N6/N7：rc==期望 && 标记命中 → HIT（N7 另须无 CONTROL_FIRED_OK）；否则 exit 99",
+  "not_claimed": [
+    "逐字同源",
+    "事前独立预注册",
+    "闭环层",
+    "proved",
+    "回填为 v6c 属性"
+  ],
+  "appendix": "v7 为附录格：另开一格、预注册、二元登记 (yml sha, run_id)，不得把附录绿升档为认证升级（元宝 r60 Q3 四前提）",
+  "local_presim": {
+    "script": "/tmp/local_v7_test.py",
+    "run_at_utc": "2027-01-01T10:37:06Z",
+    "results": {
+      "N1": "rc=3 CONTROL_FIRED_OK+SORRY_AX_PRESENT",
+      "N3": "rc=4 CONTROL_FIRED_OK+EMPTY_AXIOMS_LOG",
+      "N4": "rc=5 CONTROL_FIRED_OK+LEAN_ERROR_IN_AXIOMS",
+      "N5": "rc=8 ANCHOR_MISSING+CONTROL_FIRED_OK",
+      "N7": "rc=6 CONTROL_DID_NOT_FIRE 且无 CONTROL_FIRED_OK"
+    },
+    "verdict": "ALL_OK"
+  }
+}
