@@ -1,4 +1,4 @@
-name: K1 Axiom Audit (Cantor replay, no Mathlib)
+name: K1 Axiom Audit (Cantor replay, no Mathlib) — v4 (object-binding gate inlined)
 
 on:
   workflow_dispatch:
@@ -28,6 +28,7 @@ jobs:
       - name: Verify pre-registered expected anchor (must exist BEFORE run)
         run: |
           rm -rf k1_axiom_audit
+          test -s .github/workflows/k1_axiom_audit_expected.json || { echo ANCHOR_MISSING; exit 8; }
           sha256sum .github/workflows/k1_axiom_audit_expected.json | tee anchor_sha256.txt
           echo "--- anchor content (head) ---"
           head -c 400 .github/workflows/k1_axiom_audit_expected.json
@@ -115,9 +116,6 @@ jobs:
                   got[m.group(1)] = [] if m.group(2).startswith('does not') else [x.strip() for x in m.group(3).split(',')]
           print('expected:', exp)
           print('got     :', got)
-          # 对照在这里：control_sorry 不在 axioms.log（那是 Target 的输出），
-          # 它必须从 control.log 单独读——锚 JSON 把两个文件的对象混在一张表里，
-          # 所以比对要分文件，不能拿一张表去比一个文件。
           ctl = open('control.log', encoding='utf-8-sig', errors='replace').read()
           ctl_got = {}
           for line in ctl.splitlines():
@@ -135,3 +133,63 @@ jobs:
           PYEOF
           test -s anchor_compare.log || { echo ANCHOR_COMPARE_FAILED; exit 8; }
           grep -q "ANCHOR_MATCH_OK" anchor_compare.log || { echo ANCHOR_COMPARE_FAILED; exit 8; }
+
+      - name: Object binding gate (v4 - inlined v3 O1-O6)
+        run: |
+          cd k1_axiom_audit
+          python3 - <<'PYEOF' 2>&1 | tee object_gate.log
+          import json, hashlib, os, sys
+
+          def sha256(p):
+              h = hashlib.sha256()
+              with open(p, 'rb') as f:
+                  for c in iter(lambda: f.read(1 << 20), b''):
+                      h.update(c)
+              return h.hexdigest()
+
+          A = '../.github/workflows/k1_axiom_audit_expected.json'
+          anchor = json.load(open(A, encoding='utf-8'))
+          obj = anchor.get('object')
+          tc = anchor.get('expected_toolchain')
+          gates = anchor.get('expected_gates')
+          if not isinstance(obj, dict) or not isinstance(tc, dict) or not isinstance(gates, dict):
+              print('ANCHOR_SCHEMA_BAD_OBJECT'); sys.exit(13)
+
+          errs = []
+
+          def chk(label, want, path):
+              if not os.path.exists(path):
+                  errs.append(f"{label}: 文件不存在 {path}")
+                  return
+              real = sha256(path)
+              ok = (real == want)
+              print(f"obj {label}: anchor={want} real={real} {'OK' if ok else 'MISMATCH'}")
+              if not ok:
+                  errs.append(f"{label}: {want} != {real}")
+
+          chk('workflow_sha256', obj.get('workflow_sha256'), '../.github/workflows/k1_axiom_audit.yml')
+          chk('Submission.lean_sha256', obj.get('Submission.lean_sha256'), 'Submission.lean')
+          chk('Control.lean_sha256', obj.get('Control.lean_sha256'), 'Control.lean')
+
+          txt = open('lean_version.txt', encoding='utf-8', errors='replace').read()
+          vt = tc.get('lean_version'); cm = tc.get('commit')
+          okv = bool(vt) and vt in txt
+          okc = bool(cm) and cm in txt
+          print(f"obj toolchain: lean_version={vt} in_log={okv} commit={cm} in_log={okc}")
+          if not okv: errs.append(f"toolchain lean_version 未命中: {vt}")
+          if not okc: errs.append(f"toolchain commit 未命中: {cm}")
+
+          if anchor.get('frozen_before_run') is not True:
+              errs.append(f"frozen_before_run 不是 true: {anchor.get('frozen_before_run')}")
+          for k, v in gates.items():
+              if v is not True:
+                  errs.append(f"expected_gates.{k} 不是 true: {v}")
+
+          if errs:
+              for e in errs:
+                  print('!! ' + e)
+              print('OBJECT_MISMATCH'); sys.exit(12)
+          print('OBJECT_MATCH_OK')
+          PYEOF
+          test -s object_gate.log || { echo OBJECT_GATE_FAILED; exit 12; }
+          grep -q "OBJECT_MATCH_OK" object_gate.log || { echo OBJECT_GATE_FAILED; exit 12; }
