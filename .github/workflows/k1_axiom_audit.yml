@@ -27,12 +27,11 @@ jobs:
 
       - name: Write proof + audit file
         run: |
-          mkdir -p k1_axiom_audit/Audit
+          mkdir -p k1_axiom_audit
           mv k1_axiom_audit/AxiomAudit.lean /dev/null 2>/dev/null || true
-          cat > k1_axiom_audit/Audit/Control.lean <<'LEAN'
-          -- 负对照：故意 sorry 的「定理」，用来证明本 workflow 的 sorryAx 闸真的会响
-          theorem control_sorry (α : Type) : α → α := by
-            sorry
+          cat > k1_axiom_audit/Control.lean <<'LEAN'
+          -- 负对照：故意 sorry，用来证明本 workflow 的 sorryAx 闸真的会响
+          def control_sorry (α : Type) : α → α := sorry
           LEAN
           cat > k1_axiom_audit/Submission.lean <<'LEAN'
           theorem no_surjection (α : Type) (f : α → α → Prop) :
@@ -58,13 +57,13 @@ jobs:
             · intro ha
               exact ⟨p, rfl, ha⟩
           LEAN
-          cat > k1_axiom_audit/Audit/Target.lean <<'LEAN'
+          cat > k1_axiom_audit/Target.lean <<'LEAN'
           import Submission
           #print axioms no_surjection
           #print axioms no_injection
           LEAN
-          cat > k1_axiom_audit/Audit/ControlPrint.lean <<'LEAN'
-          import Audit.Control
+          cat > k1_axiom_audit/ControlPrint.lean <<'LEAN'
+          import Control
           #print axioms control_sorry
           LEAN
           ls -lR k1_axiom_audit
@@ -79,12 +78,13 @@ jobs:
           "$ELAN_HOME/bin/elan" run "$tc" lean --version | tee lean_version.txt
           echo "=== lean -o Submission.olean Submission.lean ==="
           "$ELAN_HOME/bin/elan" run "$tc" lean -o Submission.olean Submission.lean 2>&1 | tee build.log
-          echo "=== lean -o Audit/Control.olean Audit/Control.lean ==="
-          "$ELAN_HOME/bin/elan" run "$tc" lean -o Audit/Control.olean Audit/Control.lean 2>&1 | tee -a build.log
-          echo "=== lean Audit/Target.lean (real theorem, print axioms) ==="
-          "$ELAN_HOME/bin/elan" run "$tc" lean Audit/Target.lean 2>&1 | tee axioms.log
-          echo "=== lean Audit/ControlPrint.lean (negative control, must print sorryAx) ==="
-          "$ELAN_HOME/bin/elan" run "$tc" lean Audit/ControlPrint.lean 2>&1 | tee control.log
+          echo "=== lean -o Control.olean Control.lean ==="
+          "$ELAN_HOME/bin/elan" run "$tc" lean -o Control.olean Control.lean 2>&1 | tee -a build.log
+          export LEAN_PATH="$PWD"
+          echo "=== lean Target.lean (real theorem, print axioms) ==="
+          "$ELAN_HOME/bin/elan" run "$tc" lean Target.lean 2>&1 | tee axioms.log
+          echo "=== lean ControlPrint.lean (negative control, must print sorryAx) ==="
+          "$ELAN_HOME/bin/elan" run "$tc" lean ControlPrint.lean 2>&1 | tee control.log
           echo "=== gates ==="
           if [ ! -s axioms.log ]; then echo "EMPTY_AXIOMS_LOG"; exit 4; fi
           if grep -q "error:" axioms.log; then echo "LEAN_ERROR_IN_AXIOMS"; exit 5; fi
